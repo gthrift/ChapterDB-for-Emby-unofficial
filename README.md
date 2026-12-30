@@ -1,2 +1,89 @@
-# Emby-ChapterDB-plugin-unofficial-
-An unofficial ChapterDB plugin for Emby
+# ChapterDB for Emby (unofficial)
+
+Fills in chapter names for movies and episodes from [ChapterDB](https://chapterdb.net), and optionally intro and credits skip markers. Not affiliated with ChapterDB, Emby or TheIntroDB.
+
+One DLL for Emby Server 4.9 and 4.11 (tested on 4.9.1.90 and 4.11.0.28).
+
+## Install
+
+1. Copy `Emby.Plugin.ChapterDB.dll` into Emby's `plugins` folder:
+   - Linux: `/var/lib/emby/plugins/`
+   - Docker: `/config/plugins/`
+   - Windows: `%AppData%\Emby-Server\programdata\plugins\`
+2. Restart Emby Server.
+3. Create a free account and an API key with the `read` permission on chapterdb.net.
+4. Open **ChapterDB** under **Advanced** in the dashboard menu, enter the key and turn on **Dry run** for the first try.
+5. Run **Scheduled Tasks → Get chapters from ChapterDB** and look for `ChapterDB` lines in the server log. Turn dry run off when you are happy.
+
+To try it on one library first, select the others under **Libraries to skip**.
+
+## What it does
+
+| The file has | Result |
+|---|---|
+| No chapters, or Emby's generated ones | Filled from ChapterDB |
+| Generic names ("Chapter 1") | Names are added if all times line up within 2 seconds. Otherwise the chapters are replaced only on an exact or confirmed match |
+| Real names | Left alone |
+
+- After chapters are applied, an item is not looked up again for 90 days. If nothing usable is found, it waits 14 days. Both are settings.
+- Outages and rate limits never count as "not found". When the daily limit is reached, later runs continue.
+- "Found, but not a usable match" means ChapterDB had something, but it was too uncertain, did not line up with the file, or added nothing. The tab says which.
+- Replacing a file or changing the match settings triggers a new lookup.
+- If Emby resets the chapters, they are put back from a local copy.
+- If ChapterDB withdraws a set, the original chapters return at the next lookup.
+
+## Movies & TV shows tab
+
+Lists every scanned movie and episode with its status, last check and next check. Sort by selecting a column header, search titles, and filter by type or status. 100 items are shown per page.
+
+- Below each status is the reason, for example that the only match was "possible" or that the chapter times do not line up. The server log has the same reasons, also for dry runs. The search box searches them too.
+- **Last checked** is the last lookup on ChapterDB. "Never" means no lookup was needed or it has not had its turn yet.
+- **Next check** is the earliest date; the lookup happens at the first run after it.
+- Dry runs are not listed.
+- Only administrators can open it.
+
+## Skip markers and TheIntroDB
+
+Set separately for TV shows and movies:
+
+- **TheIntroDB only** (default for TV): ChapterDB adds no markers.
+- **TheIntroDB first** (default for movies): ChapterDB fills gaps once an item has been in the library for 14 days.
+- **ChapterDB first**: also replaces TheIntroDB's markers, only when ChapterDB knows the exact file.
+
+Markers from Emby or added by hand are never replaced. Intro and credits are decided separately, and one intro never mixes two sources. Once ChapterDB has filled a gap, TheIntroDB's default settings protect that marker; run **Remove ChapterDB skip markers** to give TheIntroDB another chance.
+
+## Scheduled tasks
+
+| Task | Runs |
+|---|---|
+| Get chapters from ChapterDB | Daily, and after every library scan |
+| Restore all original chapters | By hand. Run this before uninstalling to undo everything |
+| Remove ChapterDB skip markers | By hand |
+| Clear not-found list | By hand. Also allows lookups again for items you restored |
+
+## Where data is kept
+
+In Emby's program data folder. Video files are never modified.
+
+- `plugins/configurations/ChapterDB.json`: settings, including the API key in plain text
+- `data/chapterdb/state.json`: status of each item
+- `data/chapterdb/chapters/<item id>.json`: original and applied chapters of changed items
+
+Items missing from the library for 30 days are forgotten.
+
+## Privacy
+
+Lookups send the file's fingerprint, size and length, and its title, year and IDs. Nothing else is sent; the plugin does not upload chapters. File names and paths are never sent.
+
+## Pages
+
+`src/Web` holds two plain pages, Settings and Movies & TV shows. They are built into the DLL and load nothing from outside the server. They use the admin-only addresses `ChapterDB/Settings` and `ChapterDB/Items`, and share a tab bar through the web app's internal `mainTabsManager`. If a future Emby version drops that, the pages show plain links to each other instead.
+
+## Build and test
+
+    dotnet build src -c Release
+    dotnet test tests
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). It covers this code only. Chapter data comes from ChapterDB and falls under its own terms.

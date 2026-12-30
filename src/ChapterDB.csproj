@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <AssemblyName>Emby.Plugin.ChapterDB</AssemblyName>
+    <RootNamespace>Emby.Plugin.ChapterDB</RootNamespace>
+    <Version>0.1.4.0</Version>
+    <Product>ChapterDB for Emby (unofficial)</Product>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <LangVersion>10.0</LangVersion>
+    <DebugType>embedded</DebugType>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Web/*" />
+    <!-- Oldest supported SDK on purpose: the same DLL loads on 4.9 and 4.11. -->
+    <PackageReference Include="MediaBrowser.Server.Core" Version="4.9.1.90" />
+    <!-- Emby Server ships this assembly; it is not redistributed with the plugin. -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+    <InternalsVisibleTo Include="ChapterDB.Tests" />
+    <PackageReference Include="System.Memory" Version="4.6.3" />
+  </ItemGroup>
+</Project>

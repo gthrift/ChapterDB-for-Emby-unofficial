@@ -1,0 +1,61 @@
+<div data-role="page" class="page type-interior pluginConfigurationPage withTabs cdbItems" data-title="ChapterDB for Emby (unofficial)"
+     data-require="emby-input,emby-button,emby-select,emby-linkbutton" data-controller="__plugin/chapterdbitemsjs">
+    <style>
+        .cdbItems .cdbFilters { display: flex; flex-wrap: wrap; gap: 0 1em; align-items: flex-end; margin-top: 1em; }
+        .cdbItems .cdbFilters > .inputContainer { flex: 2 1 16em; }
+        .cdbItems .cdbFilters > .selectContainer { flex: 1 1 15em; }
+        .cdbItems .cdbScroll { overflow-x: auto; }
+        .cdbItems table { width: 100%; border-collapse: collapse; }
+        .cdbItems th, .cdbItems td { padding: .6em .8em; text-align: left; border-bottom: 1px solid rgba(128, 128, 128, .3); }
+        .cdbItems th { white-space: nowrap; }
+        .cdbItems th button { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+        .cdbItems td:nth-child(1), .cdbItems td:nth-child(4), .cdbItems td:nth-child(5) { white-space: nowrap; }
+        .cdbItems td:nth-child(2) { min-width: 12em; overflow-wrap: anywhere; }
+        .cdbItems td:nth-child(3) { min-width: 16em; }
+        .cdbItems .cdbDetails { font-size: .9em; opacity: .75; margin-top: .2em; }
+        .cdbItems td { vertical-align: top; }
+        .cdbItems .cdbPaging { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; margin: 1em 0; }
+        .cdbItems .cdbPaging span { margin-right: auto; }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <p class="cdbLinks hide"><a is="emby-linkbutton" class="button-link" data-page="chapterdb">Settings</a></p>
+            <p>Every movie and episode the plugin has scanned, and why it was or was not changed. 'Last checked' is the last lookup on ChapterDB. 'Next check' is the earliest date for the next one. Times are in the server's time zone.</p>
+            <p class="cdbSummary" role="status">Loading…</p>
+
+            <div class="cdbFilters">
+                <div class="inputContainer"><input is="emby-input" type="search" class="cdbSearch" label="Search titles and details" autocomplete="off" /></div>
+                <div class="selectContainer">
+                    <select is="emby-select" class="cdbType" label="Type">
+                        <option value="">All</option>
+                        <option value="Movie">Movies</option>
+                        <option value="TV">TV shows</option>
+                    </select>
+                </div>
+                <div class="selectContainer"><select is="emby-select" class="cdbStatus" label="Status"><option value="">All</option></select></div>
+            </div>
+
+            <div class="cdbScroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th><button type="button" data-sort="Type">Type</button></th>
+                            <th><button type="button" data-sort="Title">Title</button></th>
+                            <th><button type="button" data-sort="Status">Status</button></th>
+                            <th><button type="button" data-sort="LastChecked">Last checked</button></th>
+                            <th><button type="button" data-sort="NextCheck">Next check</button></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <div class="cdbPaging">
+                <span></span>
+                <button is="emby-button" type="button" class="raised cdbRefresh">Refresh</button>
+                <button is="emby-button" type="button" class="raised cdbPrevious" disabled>Previous</button>
+                <button is="emby-button" type="button" class="raised cdbNext" disabled>Next</button>
+            </div>
+        </div>
+    </div>
+</div>

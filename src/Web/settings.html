@@ -1,0 +1,92 @@
+<div data-role="page" class="page type-interior pluginConfigurationPage withTabs cdbSettings" data-title="ChapterDB for Emby (unofficial)"
+     data-require="emby-input,emby-button,emby-select,emby-toggle,emby-checkbox,emby-linkbutton" data-controller="__plugin/chapterdbsettingsjs">
+    <style>
+        .cdbSettings .cdbStatus { padding: 1em; margin: 1em 0; border-radius: .5em; background: rgba(128, 128, 128, .15); }
+        .cdbSettings h3 { margin: 2em 0 1em; }
+        .cdbSettings form > * { max-width: 50em; }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <p class="cdbLinks hide"><a is="emby-linkbutton" class="button-link" data-page="chapterdbitems">Movies &amp; TV shows</a></p>
+            <p>
+                Fills in chapter names from <a is="emby-linkbutton" class="button-link" href="https://chapterdb.net" target="_blank" rel="noopener noreferrer">ChapterDB</a>.
+                Runs after library scans and daily. Restoring, clearing and removing are available under Scheduled Tasks, in the ChapterDB section.
+            </p>
+            <div class="cdbStatus" role="status">Loading…</div>
+
+            <form autocomplete="off">
+                <div class="inputContainer">
+                    <input is="emby-input" type="password" name="ApiKey" label="API key" autocomplete="new-password" />
+                    <div class="fieldDescription">Create a free key on your ChapterDB account page. It only needs the 'read' permission. Stored as plain text in Emby's plugin settings folder.</div>
+                </div>
+                <div class="toggleContainer">
+                    <label><input is="emby-toggle" type="checkbox" name="FetchChapters" /><span>Get chapters from ChapterDB</span></label>
+                </div>
+                <div class="toggleContainer">
+                    <label><input is="emby-toggle" type="checkbox" name="DryRun" /><span>Dry run</span></label>
+                    <div class="fieldDescription toggleFieldDescription">Looks chapters up and writes what would change to the server log, without changing anything. Lookups still count towards your daily limit.</div>
+                </div>
+
+                <h3>Waiting periods</h3>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" name="AppliedDays" label="Days to wait after chapters were applied" min="1" max="3650" step="1" required="required" />
+                    <div class="fieldDescription">An item with chapters from ChapterDB is not looked up again until this many days have passed.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" name="NotFoundDays" label="Days to wait when nothing was found" min="1" max="3650" step="1" required="required" />
+                    <div class="fieldDescription">An item ChapterDB has no usable chapters for is not looked up again until this many days have passed. Replacing the file or changing the match settings triggers a new lookup.</div>
+                </div>
+
+                <h3>Matching</h3>
+                <div class="selectContainer">
+                    <select is="emby-select" name="MatchLevel" label="Accepted matches">
+                        <option value="ExactOnly">Exact file only</option>
+                        <option value="Confident">Exact, confirmed and high confidence</option>
+                        <option value="Possible">Everything, including possible matches</option>
+                    </select>
+                    <div class="fieldDescription">Other copies of a title can be cut differently. 'Possible' matches may be out of sync.</div>
+                </div>
+                <div class="toggleContainer">
+                    <label><input is="emby-toggle" type="checkbox" name="IncludePending" /><span>Include chapters that are not verified yet</span></label>
+                    <div class="fieldDescription toggleFieldDescription">Verified chapters are always preferred. Skip markers are only ever taken from verified sets.</div>
+                </div>
+                <div class="toggleContainer">
+                    <label><input is="emby-toggle" type="checkbox" name="UpgradeGenericNames" /><span>Replace generic names</span></label>
+                    <div class="fieldDescription toggleFieldDescription">Upgrades names like 'Chapter 1'. If the times line up, only the names change. Otherwise the chapters are replaced only on an exact or confirmed match. Real names are never replaced.</div>
+                </div>
+                <div class="cdbLibraries" role="group" aria-label="Libraries to skip">
+                    <div>Libraries to skip</div>
+                    <div class="checkboxList"></div>
+                </div>
+
+                <h3>Intro and credits skip markers</h3>
+                <div class="selectContainer">
+                    <select is="emby-select" name="TvMarkers" label="TV shows">
+                        <option value="TheIntroDbOnly">TheIntroDB only</option>
+                        <option value="TheIntroDbFirst">TheIntroDB first, ChapterDB fills gaps</option>
+                        <option value="ChapterDbFirst">ChapterDB first</option>
+                    </select>
+                    <div class="fieldDescription">With 'TheIntroDB only', ChapterDB adds no skip markers. Markers from Emby or added by hand are always kept. 'ChapterDB first' replaces TheIntroDB's markers only when ChapterDB knows your exact file.</div>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" name="MovieMarkers" label="Movies">
+                        <option value="TheIntroDbOnly">TheIntroDB only</option>
+                        <option value="TheIntroDbFirst">TheIntroDB first, ChapterDB fills gaps</option>
+                        <option value="ChapterDbFirst">ChapterDB first</option>
+                    </select>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" name="GapDays" label="Days to wait before filling gaps" min="0" max="3650" step="1" required="required" />
+                    <div class="fieldDescription">With 'TheIntroDB first', ChapterDB's markers are added once an item has been in the library this long, so TheIntroDB gets a chance first.</div>
+                </div>
+
+                <h3>Advanced</h3>
+                <div class="inputContainer">
+                    <input is="emby-input" type="url" name="ApiUrl" label="ChapterDB address" />
+                </div>
+
+                <button is="emby-button" type="submit" class="raised button-submit block" disabled><span>Save</span></button>
+            </form>
+        </div>
+    </div>
+</div>
