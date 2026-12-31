@@ -40,17 +40,28 @@ define([], function () {
         }
 
         function showRows(items) {
+            var words = search.value.trim().toLowerCase();
             body.textContent = '';
             items.forEach(function (item) {
                 var row = body.insertRow();
                 COLUMNS.forEach(function (column) {
                     var cell = row.insertCell();
-                    cell.textContent = item[column];
-                    if (column !== 'Status' || !item.Details) return;
-                    var details = document.createElement('div');
-                    details.className = 'cdbDetails';
-                    details.textContent = item.Details;
-                    cell.appendChild(details);
+                    if (column !== 'Status' || !item.Details) {
+                        cell.textContent = item[column];
+                        return;
+                    }
+
+                    var expander = document.createElement('details');
+                    var label = document.createElement('summary');
+                    var text = document.createElement('div');
+                    label.textContent = item.Status;
+                    text.className = 'cdbDetails';
+                    text.textContent = item.Details;
+                    expander.appendChild(label);
+                    expander.appendChild(text);
+                    // Show why a search found it.
+                    expander.open = !!words && item.Details.toLowerCase().indexOf(words) !== -1;
+                    cell.appendChild(expander);
                 });
             });
         }

@@ -39,10 +39,17 @@ namespace Emby.Plugin.ChapterDB.Core
     {
         public const int MaxPage = 500;
 
+        /// <summary>Everything except items in skipped libraries.</summary>
+        public static IEnumerable<ItemState> Listed(StateFile state, PluginOptions options)
+        {
+            var excluded = options.ExcludedIds();
+            return state.Items.Values.Where(i => i.Skipped != Skips.Library && i.Libraries?.Any(excluded.Contains) != true);
+        }
+
         public static List<ItemRow> Rows(StateFile state, PluginOptions options, DateTime nowUtc, TimeZoneInfo zone)
         {
             var query = options.MatchQuery();
-            var rows = state.Items.Values.Select(i => (Item: i, Row: new ItemRow
+            var rows = Listed(state, options).Select(i => (Item: i, Row: new ItemRow
             {
                 Type = StatusText.Type(i),
                 Title = i.Name ?? "",

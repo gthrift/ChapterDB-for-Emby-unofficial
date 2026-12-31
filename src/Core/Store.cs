@@ -26,6 +26,8 @@ namespace Emby.Plugin.ChapterDB.Core
         public DateTime LastSeenUtc { get; set; }
         /// <summary>"Movie" or "TV".</summary>
         public string Type { get; set; }
+        /// <summary>The libraries the item is in, so the list follows the settings without a new run.</summary>
+        public List<string> Libraries { get; set; }
         /// <summary>One of <see cref="Skips"/>, or null when the item was processed.</summary>
         public string Skipped { get; set; }
         /// <summary>The item has all this plugin could add with the current settings.</summary>
@@ -132,6 +134,23 @@ namespace Emby.Plugin.ChapterDB.Core
             }
 
             return gone.Count;
+        }
+
+        /// <summary>
+        /// Leaves an item of a skipped library out. What was learned or changed before is kept, for restoring and for when
+        /// the library is no longer skipped; anything else is forgotten.
+        /// </summary>
+        public void SkipLibrary(string id, DateTime nowUtc)
+        {
+            if (!State.Items.TryGetValue(id, out var state)) return;
+            if (state.Result == null && !File.Exists(ChapterPath(id)))
+            {
+                State.Items.Remove(id);
+                return;
+            }
+
+            state.Skipped = Skips.Library;
+            state.LastSeenUtc = nowUtc;
         }
 
         private string ChapterPath(string id) => Path.Combine(_chapterFolder, id + ".json");

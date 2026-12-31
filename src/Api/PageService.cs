@@ -76,7 +76,8 @@ namespace Emby.Plugin.ChapterDB.Api
             if (string.IsNullOrWhiteSpace(options.ApiKey)) return "Add an API key to start.";
             var state = Store.Open(Plugin.Instance.StoreFolder).State;
             if (state.LastRunUtc == null) return "Not run yet.";
-            int Count(string result) => state.Items.Values.Count(i => i.Result == result);
+            var listed = ItemList.Listed(state, options).ToList();
+            int Count(string result) => listed.Count(i => i.Result == result);
             var missing = Count(Results.NotFound) + Count(Results.Unusable) + Count(Results.Conflict);
             return $"{Count(Results.Applied):N0} with ChapterDB data, {missing:N0} without a usable match. " +
                 $"Last run {StatusText.Date(state.LastRunUtc, TimeZoneInfo.Local)}: {state.LastRunSummary}";

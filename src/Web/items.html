@@ -13,6 +13,7 @@
         .cdbItems td:nth-child(2) { min-width: 12em; overflow-wrap: anywhere; }
         .cdbItems td:nth-child(3) { min-width: 16em; }
         .cdbItems .cdbDetails { font-size: .9em; opacity: .75; margin-top: .2em; }
+        .cdbItems summary { cursor: pointer; }
         .cdbItems td { vertical-align: top; }
         .cdbItems .cdbPaging { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; margin: 1em 0; }
         .cdbItems .cdbPaging span { margin-right: auto; }
@@ -20,7 +21,7 @@
     <div data-role="content">
         <div class="content-primary">
             <p class="cdbLinks hide"><a is="emby-linkbutton" class="button-link" data-page="chapterdb">Settings</a></p>
-            <p>Every movie and episode the plugin has scanned, and why it was or was not changed. 'Last checked' is the last lookup on ChapterDB. 'Next check' is the earliest date for the next one. Times are in the server's time zone.</p>
+            <p>Every movie and episode the plugin has scanned, and what happened to it. Select a status to see why. 'Last checked' is the last lookup on ChapterDB. 'Next check' is the earliest date for the next one. Times are in the server's time zone.</p>
             <p class="cdbSummary" role="status">Loading…</p>
 
             <div class="cdbFilters">

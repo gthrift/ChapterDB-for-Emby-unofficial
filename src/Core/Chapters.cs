@@ -109,8 +109,17 @@ namespace Emby.Plugin.ChapterDB.Core
 
             // Nothing to gain from swapping one set of numbered chapters for another.
             if (filled.All(e => IsGenericName(e.Name))) return null;
-            return Rename(current, filled) ?? (trustedTiming ? filled : null);
+            return Rename(current, filled, 0) ?? (trustedTiming ? filled : Rename(current, filled, current.Count >= LongList ? 1 : 0));
         }
+
+        /// <summary>
+        /// Whether the file's own chapter times show that ChapterDB's chapters belong to the same cut. The start always
+        /// matches, so at least two later chapters are needed. Emby's placeholders say nothing about the cut.
+        /// </summary>
+        public static bool ProvesSameCut(ChapterKind kind, IReadOnlyList<Entry> current, IReadOnlyList<Entry> fromDb) =>
+            kind == ChapterKind.Generic && HasEnoughTimes(current) && Combine(kind, current, fromDb, false) != null;
+
+        public static bool HasEnoughTimes(IReadOnlyList<Entry> current) => current.Count(e => e.Ticks > TimeSpan.FromSeconds(2).Ticks) >= 2;
 
         /// <summary>Why <see cref="Combine"/> gives nothing, or null when it gives chapters.</summary>
         public static string WhyNot(ChapterKind kind, IReadOnlyList<Entry> current, IReadOnlyList<Entry> fromDb, bool trustedTiming)
@@ -122,16 +131,34 @@ namespace Emby.Plugin.ChapterDB.Core
             var tolerance = TimeSpan.FromSeconds(2).Ticks;
             var alone = current.Count(c => !fromDb.Any(d => Math.Abs(d.Ticks - c.Ticks) <= tolerance));
             return "The chapter times do not line up: " + (alone > 0
-                ? $"{alone} of this file's {current.Count} chapters have no counterpart on ChapterDB within 2 seconds."
+                ? $"{Misses(current, fromDb)} of this file's {current.Count} chapters have no counterpart on ChapterDB within 2 seconds."
                 : "some of this file's chapters share one counterpart on ChapterDB.");
         }
 
-        /// <summary>Keeps the file's own times and copies names over when every chapter has its own counterpart within 2 seconds.</summary>
-        private static List<Entry> Rename(IReadOnlyList<Entry> current, IReadOnlyList<Entry> fromDb)
+        /// <summary>In a list this long, one chapter without a counterpart does not cast doubt on the others.</summary>
+        private const int LongList = 20;
+
+        /// <summary>
+        /// Keeps the file's own times and copies names over. Null when more than <paramref name="misses"/> chapters have
+        /// no counterpart of their own within 2 seconds. Those that have none keep their name.
+        /// </summary>
+        private static List<Entry> Rename(IReadOnlyList<Entry> current, IReadOnlyList<Entry> fromDb, int misses)
+        {
+            var pairs = Pair(current, fromDb);
+            return pairs.Count(p => p < 0) > misses
+                ? null
+                : current.Select((c, i) => pairs[i] < 0 ? c : new Entry(c.Ticks, fromDb[pairs[i]].Name)).ToList();
+        }
+
+        /// <summary>How many of the file's chapters have no counterpart of their own.</summary>
+        public static int Misses(IReadOnlyList<Entry> current, IReadOnlyList<Entry> fromDb) => Pair(current, fromDb).Count(p => p < 0);
+
+        /// <summary>For each chapter the index of its counterpart, or -1.</summary>
+        private static List<int> Pair(IReadOnlyList<Entry> current, IReadOnlyList<Entry> fromDb)
         {
             var tolerance = TimeSpan.FromSeconds(2).Ticks;
             var used = new HashSet<int>();
-            var result = new List<Entry>();
+            var result = new List<int>();
             foreach (var chapter in current)
             {
                 var best = -1;
@@ -145,9 +172,8 @@ namespace Emby.Plugin.ChapterDB.Core
                     }
                 }
 
-                if (best < 0) return null;
-                used.Add(best);
-                result.Add(new Entry(chapter.Ticks, fromDb[best].Name));
+                if (best >= 0) used.Add(best);
+                result.Add(best);
             }
 
             return result;

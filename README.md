@@ -22,10 +22,11 @@ To try it on one library first, select the others under **Libraries to skip**.
 | The file has | Result |
 |---|---|
 | No chapters, or Emby's generated ones | Filled from ChapterDB |
-| Generic names ("Chapter 1") | Names are added if all times line up within 2 seconds. Otherwise the chapters are replaced only on an exact or confirmed match |
+| Generic names ("Chapter 1") | Names are added if all times line up within 2 seconds. With 20 or more chapters one may be off; it keeps its name. Otherwise the chapters are replaced only on an exact or confirmed match |
 | Real names | Left alone |
 
 - After chapters are applied, an item is not looked up again for 90 days. If nothing usable is found, it waits 14 days. Both are settings.
+- A "possible" match (same title and similar length) is not used by default, with one exception: if the file has generic chapters and they line up with ChapterDB's as described above, the names are added. This needs at least two chapters after the start. It helps with remuxed files, whose fingerprint ChapterDB does not know.
 - Outages and rate limits never count as "not found". When the daily limit is reached, later runs continue.
 - "Found, but not a usable match" means ChapterDB had something, but it was too uncertain, did not line up with the file, or added nothing. The tab says which.
 - Replacing a file or changing the match settings triggers a new lookup.
@@ -36,9 +37,10 @@ To try it on one library first, select the others under **Libraries to skip**.
 
 Lists every scanned movie and episode with its status, last check and next check. Sort by selecting a column header, search titles, and filter by type or status. 100 items are shown per page.
 
-- Below each status is the reason, for example that the only match was "possible" or that the chapter times do not line up. The server log has the same reasons, also for dry runs. The search box searches them too.
+- Select a status to see the reason, for example that the only match was "possible" or that the chapter times do not line up. The server log has the same reasons, also for dry runs. The search box searches them too.
 - **Last checked** is the last lookup on ChapterDB. "Never" means no lookup was needed or it has not had its turn yet.
 - **Next check** is the earliest date; the lookup happens at the first run after it.
+- Libraries under **Libraries to skip** are neither scanned nor listed. Chapters applied before you skipped a library stay, and **Restore all original chapters** still covers them.
 - Dry runs are not listed.
 - Only administrators can open it.
 

@@ -37,6 +37,16 @@ namespace Emby.Plugin.ChapterDB.Core
             }
         }
 
+        /// <summary>
+        /// As above, but by default a possible match also counts when the file's own chapter times confirm it.
+        /// </summary>
+        public static bool IsAccepted(MatchResponse match, MatchLevel level, ChapterKind kind, IReadOnlyList<Entry> original, long runtimeTicks)
+        {
+            var trust = Trust(match);
+            return IsAccepted(trust, level) ||
+                (level == MatchLevel.Confident && trust == MatchTrust.Possible && ChapterRules.ProvesSameCut(kind, original, Chapters(match, runtimeTicks)));
+        }
+
         /// <summary>Ordinary chapters in file order, or null when the times make no sense for this file.</summary>
         public static List<Entry> Chapters(MatchResponse match, long runtimeTicks)
         {

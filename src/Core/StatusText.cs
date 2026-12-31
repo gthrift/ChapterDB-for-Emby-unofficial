@@ -7,6 +7,7 @@ namespace Emby.Plugin.ChapterDB.Core
     /// <summary>Why an item was not processed. Null on an item means it was.</summary>
     public static class Skips
     {
+        /// <summary>Not listed.</summary>
         public const string Library = "Library skipped";
         public const string NoFile = "File not available";
         public const string Unsupported = "Not supported";

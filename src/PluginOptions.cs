@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System;
 
 namespace Emby.Plugin.ChapterDB
@@ -32,6 +34,9 @@ namespace Emby.Plugin.ChapterDB
         public bool UpgradeGenericNames { get; set; } = true;
         /// <summary>Library ids, separated by commas.</summary>
         public string ExcludedLibraries { get; set; } = "";
+
+        public HashSet<string> ExcludedIds() => new HashSet<string>(
+            (ExcludedLibraries ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()), StringComparer.OrdinalIgnoreCase);
         public SkipMarkerSource TvMarkers { get; set; } = SkipMarkerSource.TheIntroDbOnly;
         public SkipMarkerSource MovieMarkers { get; set; } = SkipMarkerSource.TheIntroDbFirst;
         public int GapDays { get; set; } = 14;

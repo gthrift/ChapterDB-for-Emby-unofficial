@@ -315,6 +315,44 @@ public class FileTests : IDisposable
     // public void Labels(string path, string source, string edition) => Assert.Equal((source, edition), ReleaseLabel.Derive(path));
 }
 
+public class SkippedLibraryTests
+{
+    [Fact]
+    public void Skipped_libraries_are_not_listed()
+    {
+        var state = new StateFile();
+        state.Items["a"] = new ItemState { Name = "A", Libraries = new List<string> { "1" } };
+        state.Items["b"] = new ItemState { Name = "B", Libraries = new List<string> { "2" } };
+        state.Items["old"] = new ItemState { Name = "Old", Skipped = Skips.Library };
+        List<string> Titles(string excluded) => ItemList.Rows(state, new PluginOptions { ExcludedLibraries = excluded }, DateTime.UtcNow, TimeZoneInfo.Utc).Select(r => r.Title).ToList();
+        Assert.Equal(new[] { "A", "B" }, Titles(""));
+        Assert.Equal(new[] { "A" }, Titles("9, 2"));
+    }
+
+    [Fact]
+    public void Only_items_with_history_are_remembered()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            var store = Store.Open(folder);
+            var now = DateTime.UtcNow;
+            store.State.Items["new"] = new ItemState();
+            store.State.Items["asked"] = new ItemState { Result = Results.NotFound };
+            store.State.Items["changed"] = new ItemState();
+            store.SaveChapters("changed", new ItemChapters { Applied = new List<Entry>() });
+            foreach (var id in new[] { "new", "asked", "changed", "unknown" }) store.SkipLibrary(id, now);
+            Assert.Equal(new[] { "asked", "changed" }, store.State.Items.Keys.OrderBy(k => k));
+            Assert.All(store.State.Items.Values, i => Assert.Equal((Skips.Library, now), (i.Skipped, i.LastSeenUtc)));
+            Assert.Equal(0, store.Prune(now, 30));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+}
+
 public class StatusTextTests
 {
     private static readonly DateTime Now = new DateTime(2027, 1, 10, 12, 0, 0, DateTimeKind.Utc);
@@ -333,7 +371,6 @@ public class StatusTextTests
         Assert.Equal("After clearing the not-found list", Next(Checked(Results.Restored, 1)));
         Assert.Equal("Not needed", Next(new ItemState { NoLookupNeeded = true }));
         Assert.Equal("2027-01-12 12:00", Next(new ItemState { NoLookupNeeded = true, MarkersFromUtc = Now.AddDays(2) }));
-        Assert.Equal("Not planned", Next(new ItemState { Skipped = Skips.Library }));
         Assert.Equal("Next run", Next(new ItemState { Skipped = Skips.Error }));
     }
 
@@ -440,7 +477,7 @@ public class ReasonTests
     private static string Why(MatchResponse m, ChapterKind kind, List<Entry> own, MatchLevel level = MatchLevel.Confident)
     {
         var trust = Matching.Trust(m);
-        var accepted = Matching.IsAccepted(trust, level);
+        var accepted = Matching.IsAccepted(m, level, kind, own, Runtime);
         var chapters = accepted ? ChapterRules.Combine(kind, own, Matching.Chapters(m, Runtime), trust <= MatchTrust.Confirmed) : null;
         return Reasons.Answer(m, trust, accepted, kind, own, chapters, 0, Runtime);
     }
@@ -449,11 +486,86 @@ public class ReasonTests
     public void Too_uncertain_says_whether_the_setting_would_help()
     {
         var generic = E(null, 0, 300, 700);
-        var helps = Why(M("possible", "Part", 0, 300, 700), ChapterKind.Generic, generic);
+        var helps = Why(M("possible", "Part", 0, 300, 700), ChapterKind.None, new List<Entry>());
         Assert.Contains("'possible' match", helps);
+        Assert.Contains("no chapters of its own", helps);
         Assert.DoesNotContain("would not help", helps);
+        Assert.Contains("too few chapters", Why(M("possible", "Part", 0, 300, 700), ChapterKind.Generic, E(null, 0, 300)));
         Assert.Contains("would not help: The chapter times do not line up", Why(M("possible", "Part", 0, 350, 700), ChapterKind.Generic, generic));
         Assert.Contains("(PAL)", Why(new MatchResponse { Confidence = "possible", Match = "pal", Chapters = M("possible", "Part", 0, 9).Chapters }, ChapterKind.None, new List<Entry>()));
+    }
+
+    [Fact]
+    public void Possible_matches_count_when_all_times_line_up()
+    {
+        bool Accepted(MatchResponse m, ChapterKind kind, List<Entry> own, MatchLevel level = MatchLevel.Confident) => Matching.IsAccepted(m, level, kind, own, Runtime);
+        var generic = E(null, 0, 300, 700);
+        var good = M("possible", "Part", 0, 301.5, 699, 900);
+        Assert.True(Accepted(good, ChapterKind.Generic, generic));
+        Assert.Contains("confirmed because all 3 chapter times line up", Why(good, ChapterKind.Generic, generic));
+        Assert.False(Accepted(good, ChapterKind.Generic, generic, MatchLevel.ExactOnly));
+        Assert.False(Accepted(good, ChapterKind.Generic, E(null, 0, 300)));
+        Assert.False(Accepted(good, ChapterKind.Generic, E(null, 0, 300, 703)));
+        Assert.False(Accepted(good, ChapterKind.AutoGenerated, E(null, 0, 300, 600)));
+        Assert.False(Accepted(good, ChapterKind.None, new List<Entry>()));
+        Assert.False(Accepted(good, ChapterKind.Named, E("Mine", 0, 300, 700)));
+        Assert.False(Accepted(M("possible", null, 0, 300, 700), ChapterKind.Generic, generic));
+        Assert.False(Accepted(M("unheard of", "Part", 0, 300, 700), ChapterKind.Generic, generic));
+        Assert.False(Accepted(null, ChapterKind.Generic, generic));
+    }
+
+    [Fact]
+    public void One_miss_is_allowed_in_a_long_list()
+    {
+        double[] Times(int count, params (int At, double By)[] off) => Enumerable.Range(0, count).Select(i => i * 50.5 + off.Where(o => o.At == i).Sum(o => o.By)).ToArray();
+        MatchResponse Db(string confidence, int count) { var m = M(confidence, "Part", Times(count)); for (var i = 0; i < count; i++) m.Chapters[i].Name = "Scene " + (char)('A' + i); return m; }
+        List<Entry> Apply(string confidence, int count, params (int, double)[] off)
+        {
+            var own = E(null, Times(count, off)); var m = Db(confidence, count);
+            return Matching.IsAccepted(m, MatchLevel.Confident, ChapterKind.Generic, own, Runtime) ? ChapterRules.Combine(ChapterKind.Generic, own, Matching.Chapters(m, Runtime), Matching.Trust(m) <= MatchTrust.Confirmed) : null;
+        }
+
+        var one = Apply("possible", 20, (7, 20));
+        Assert.Equal(E(null, Times(20, (7, 20))).Select(e => e.Ticks), one.Select(e => e.Ticks));
+        Assert.Equal(("Scene G", "Chapter 8", "Scene I"), (one[6].Name, one[7].Name, one[8].Name));
+        Assert.NotNull(Apply("high_confidence", 20, (7, 20)));
+        Assert.Null(Apply("possible", 19, (7, 20)));
+        Assert.Null(Apply("possible", 20, (7, 20), (9, 20)));
+        // The exact file's own list is better than a gap.
+        Assert.Equal("Scene H", Apply("exact", 20, (7, 20))[7].Name);
+        var why = Why(Db("possible", 20), ChapterKind.Generic, E(null, Times(20, (7, 20))));
+        Assert.Contains("confirmed because 19 of 20 chapter times line up). One chapter", why);
+
+        const string Start = "ChapterDB only has a 'possible' match, another release with a similar length. 'Accepted matches' does not include it, and including it would not help: The chapter times do not line up: ";
+        bool Again(string text) => Reasons.RefusedByOldRules(new ItemState { Result = Results.Unusable, Detail = text });
+        Assert.True(Again(Start + "1 of this file's 21 chapters have no counterpart on ChapterDB within 2 seconds."));
+        Assert.False(Again(Start + "1 of this file's 19 chapters have no counterpart on ChapterDB within 2 seconds."));
+        Assert.False(Again(Start + "11 of this file's 21 chapters have no counterpart on ChapterDB within 2 seconds."));
+        // One chapter alone and two sharing a counterpart: still refused, and not asked for on every run.
+        Assert.False(Again(Why(Db("possible", 20), ChapterKind.Generic, E(null, Times(20, (7, 20), (9, -49.5))))));
+    }
+
+    [Fact]
+    public void Files_with_real_names_are_not_blamed_on_the_setting()
+    {
+        var now = Why(M("possible", "Part", 0, 300), ChapterKind.Named, E("Mine", 0, 300));
+        Assert.StartsWith("Your own chapter names are kept.", now);
+        Assert.DoesNotContain("Accepted matches", now);
+        var old = new ItemState { Result = Results.Unusable, Detail = "ChapterDB only has a 'possible' match, a release that runs at a different speed (PAL). 'Accepted matches' in the settings does not include it." };
+        Reasons.CorrectNamed(old);
+        Assert.Equal(now, old.Detail);
+    }
+
+    [Fact]
+    public void Refusals_from_before_the_time_check_are_asked_once_more()
+    {
+        const string Old = "ChapterDB only has a 'possible' match, another release with a similar length. 'Accepted matches' in the settings does not include it.";
+        Assert.True(Reasons.RefusedByOldRules(new ItemState { Result = Results.Unusable, Detail = Old }));
+        Assert.False(Reasons.RefusedByOldRules(new ItemState { Result = null, Detail = Old }));
+        foreach (var own in new[] { E(null, 0, 300), E(null, 0, 300, 750) })
+        {
+            Assert.False(Reasons.RefusedByOldRules(new ItemState { Result = Results.Unusable, Detail = Why(M("possible", "Part", 0, 300, 700), ChapterKind.Generic, own) }));
+        }
     }
 
     [Fact]
@@ -519,6 +631,5 @@ public class ReasonTests
         Assert.Equal("d " + Reasons.NoMarkers, Reasons.For(new ItemState { Result = Results.Unusable, Detail = "d", MarkerNote = Reasons.NoMarkers }, true, false));
         Assert.Equal("d " + held, Reasons.For(new ItemState { Result = Results.NotFound, Detail = "d", Note = held }, true, true));
         Assert.Equal(Reasons.RealNames, Reasons.For(new ItemState { Result = Results.NotFound, Detail = "d", NoLookupNeeded = true }, true, true));
-        Assert.Equal(Reasons.Library, Reasons.For(new ItemState { Result = Results.Applied, Detail = "d", MarkerNote = "m", Skipped = Skips.Library, Note = Reasons.Library }, true, true));
     }
 }

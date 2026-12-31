@@ -44,7 +44,7 @@
                         <option value="Confident">Exact, confirmed and high confidence</option>
                         <option value="Possible">Everything, including possible matches</option>
                     </select>
-                    <div class="fieldDescription">Other copies of a title can be cut differently. 'Possible' matches may be out of sync.</div>
+                    <div class="fieldDescription">Other copies of a title can be cut differently. 'Possible' matches may be out of sync. By default they are only used to name chapters whose times in your file line up with ChapterDB's.</div>
                 </div>
                 <div class="toggleContainer">
                     <label><input is="emby-toggle" type="checkbox" name="IncludePending" /><span>Include chapters that are not verified yet</span></label>
@@ -57,6 +57,7 @@
                 <div class="cdbLibraries" role="group" aria-label="Libraries to skip">
                     <div>Libraries to skip</div>
                     <div class="checkboxList"></div>
+                    <div class="fieldDescription">Skipped libraries are not scanned or listed. Chapters applied earlier stay.</div>
                 </div>
 
                 <h3>Intro and credits skip markers</h3>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Emby.Plugin.ChapterDB.Api;
 
 namespace Emby.Plugin.ChapterDB.Core
@@ -10,11 +11,13 @@ namespace Emby.Plugin.ChapterDB.Core
     {
         public const string RealNames = "The chapters already have real names, which are never replaced.";
         public const string GenericKept = "Generic names are kept because 'Replace generic names' is off.";
-        public const string Library = "This library is skipped in the settings.";
         public const string NoFile = "Emby lists this item, but there is no file at its path right now.";
         public const string Interrupted = "Emby changed the chapters during the run. The plugin tries again on the next run.";
         public const string Conflict = "ChapterDB says the IDs of this item belong to different titles. Check them in Emby with Identify or Edit metadata.";
         public const string NoMarkers = "ChapterDB has no usable skip markers.";
+        private const string NamedUncertain = "Your own chapter names are kept. ChapterDB was only asked for skip markers, and its match is too uncertain for those.";
+        private static readonly Regex OneMissInLongList = new Regex(@": 1 of this file's ([2-9]\d|\d{3,}) chapters have no counterpart", RegexOptions.CultureInvariant);
+        private const string NotIncluded = "'Accepted matches' in the settings does not include it.";
         private const string Restored = "You restored the original chapters. Run 'Clear not-found list' to allow lookups again.";
 
         public static string Held(string why) => "A lookup is due, but the last run could not ask ChapterDB: " + why.TrimEnd('.') + ".";
@@ -37,6 +40,20 @@ namespace Emby.Plugin.ChapterDB.Core
             // "Not found" already says it all.
             if (i.Result != Results.NotFound || i.NoLookupNeeded || i.MarkerNote != NoMarkers) parts.Add(i.MarkerNote);
             return string.Join(" ", parts.Where(p => !string.IsNullOrEmpty(p)));
+        }
+
+        /// <summary>
+        /// Whether a file with generic names was refused under older rules that current ones may accept: before 0.1.6 chapter
+        /// times were not compared, and before 0.1.7 a single miss in a long list was too much. Worth asking for once more;
+        /// neither reason is given in these cases any longer, so it does not repeat.
+        /// </summary>
+        public static bool RefusedByOldRules(ItemState i) => i.Result == Results.Unusable && i.Detail != null &&
+            (i.Detail.EndsWith(NotIncluded, StringComparison.Ordinal) || OneMissInLongList.IsMatch(i.Detail));
+
+        /// <summary>For files with real names: replaces the misleading reason from before 0.1.7, without a lookup.</summary>
+        public static void CorrectNamed(ItemState i)
+        {
+            if (i.Result == Results.Unusable && i.Detail != null && i.Detail.Contains("'possible' match") && i.Detail.EndsWith(NotIncluded, StringComparison.Ordinal)) i.Detail = NamedUncertain;
         }
 
         /// <summary>For records from before reasons were kept.</summary>
@@ -69,18 +86,31 @@ namespace Emby.Plugin.ChapterDB.Core
                 ChapterRules.WhyNot(kind, original, Matching.Chapters(match, runtimeTicks), trust <= MatchTrust.Confirmed);
             if (!accepted)
             {
+                if (kind == ChapterKind.Named && trust >= MatchTrust.Possible) return NamedUncertain;
                 var text = $"ChapterDB only has {Name(trust)} match" +
                     (match.Match == "pal" ? ", a release that runs at a different speed (PAL)" : trust == MatchTrust.Possible ? ", another release with a similar length" : "") + ". ";
                 if (trust == MatchTrust.None) return text + "The plugin never uses those.";
-                return text + (problem == null || kind == ChapterKind.Named
-                    ? "'Accepted matches' in the settings does not include it."
-                    : "'Accepted matches' does not include it, and including it would not help: " + problem);
+                if (kind == ChapterKind.Named) return text + NotIncluded;
+                if (problem == null)
+                {
+                    return text + "'Accepted matches' does not include it, and this file has " +
+                        (kind == ChapterKind.Generic ? "too few chapters" : "no chapters of its own") + " to confirm it with.";
+                }
+
+                return text + ("'Accepted matches' does not include it, and including it would not help: " + problem);
             }
 
             if (chapters != null)
             {
+                var misses = SameTimes(kind, original, chapters) ? ChapterRules.Misses(original, Matching.Chapters(match, runtimeTicks)) : 0;
+                var kept = misses == 0 ? "" : " One chapter without a counterpart on ChapterDB keeps its name.";
+                if (trust == MatchTrust.Possible && ChapterRules.ProvesSameCut(kind, original, Matching.Chapters(match, runtimeTicks)))
+                {
+                    return $"Names from ChapterDB were added at the file's own chapter times ({Name(trust)} match, confirmed because {(misses == 0 ? "all" : original.Count - misses + " of")} {original.Count} chapter times line up).{kept}";
+                }
+
                 return SameTimes(kind, original, chapters)
-                    ? $"Names from ChapterDB were added at the file's own chapter times ({Name(trust)} match)."
+                    ? $"Names from ChapterDB were added at the file's own chapter times ({Name(trust)} match).{kept}"
                     : $"{chapters.Count} chapters from ChapterDB are used ({Name(trust)} match).";
             }
 
