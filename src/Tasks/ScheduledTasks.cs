@@ -31,7 +31,7 @@ namespace Emby.Plugin.ChapterDB.Tasks
         public FetchTask(ILibraryManager library, IItemRepository repository, ILogManager logs) : base(library, repository, logs) { }
         public override string Name => "Get chapters from ChapterDB";
         public override string Key => "ChapterDbFetch";
-        public override string Description => "Fills in chapters for items whose waiting period is over, puts back chapters Emby reset, and shares yours if you turned that on.";
+        public override string Description => "Fills in chapters for items whose waiting period is over, and puts back chapters Emby reset.";
         public override Task Execute(CancellationToken cancellationToken, IProgress<double> progress) => Sync.RunAsync(progress, cancellationToken);
         public override IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => new[]
         {
