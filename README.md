@@ -29,12 +29,41 @@ To try it on one library first, select the others under **Libraries to skip**.
 - After chapters are applied, an item is not looked up again for 90 days. If nothing usable is found, it waits 14 days. Both are settings.
 - Times line up when every chapter is within 2 seconds of its own counterpart. With 20 or more chapters, one in ten may be off; those keep their name. A constant shift of up to a minute or PAL speed is corrected for, if there are at least five chapters after the start and all of them then fit within half a second.
 - Chapters count as evenly spaced if there are at least four and all fall on multiples of one interval of a minute or more. Up to half of the marks may be missing.
-- A "possible" match (same title and similar length) is not used by default, with one exception: if the file has generic chapters and they line up with ChapterDB's as described above, the names are added. This needs at least two chapters after the start. It helps with remuxed files, whose fingerprint ChapterDB does not know.
+- "Possible" matches (same title and similar length) only add names by default, and only if the times line up. See [Accepted matches](#accepted-matches).
 - Outages and rate limits never count as "not found". When the daily limit is reached, later runs continue.
 - "Found, but not a usable match" means ChapterDB had something, but it was too uncertain, did not line up with the file, or added nothing. The tab says which.
 - Replacing a file or changing the match settings triggers a new lookup.
 - If Emby resets the chapters, they are put back from a local copy.
 - If ChapterDB withdraws a set, the original chapters return at the next lookup.
+
+## Accepted matches
+
+This setting is how sure ChapterDB must be that its chapters fit your file. ChapterDB rates every match:
+
+| Rating | Meaning |
+|---|---|
+| Exact | ChapterDB knows this very file by its fingerprint. Remuxing or converting a file changes the fingerprint |
+| Confirmed | Another copy that ChapterDB has confirmed as compatible |
+| High confidence | Another copy with the same title, length and chapter layout, backed by other evidence |
+| Possible | Another copy with the same title and a similar length, or a PAL version. It may be cut differently |
+
+The options:
+
+| Option | Accepts | Good for |
+|---|---|---|
+| **Exact file only** | Exact | Untouched files. Remuxed or converted ones are rarely found |
+| **Exact, confirmed and high confidence** (default) | Those three, and "possible" matches if the file's own chapter times line up | Most libraries, including remuxed files |
+| **Everything, including possible matches** | All four | Filling as many files as possible, at the risk of chapters that are seconds or minutes off |
+
+The last two only differ in what happens with a "possible" match:
+
+| The file has | Default | Everything |
+|---|---|---|
+| No chapters, or Emby's generated ones | Left alone | Filled, unchecked |
+| Generic names, evenly spaced | Left alone | Replaced, unchecked |
+| Generic names, only one chapter after the start | Left alone | Named if the times line up |
+| Generic names, two or more chapters after the start | Named if the times line up | Named if the times line up |
+| Real names | Left alone | Left alone |
 
 ## Movies & TV shows tab
 
