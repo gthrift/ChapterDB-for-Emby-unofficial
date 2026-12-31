@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using Emby.Plugin.ChapterDB.Api;
 
 namespace Emby.Plugin.ChapterDB.Core
@@ -16,7 +15,6 @@ namespace Emby.Plugin.ChapterDB.Core
         public const string Conflict = "ChapterDB says the IDs of this item belong to different titles. Check them in Emby with Identify or Edit metadata.";
         public const string NoMarkers = "ChapterDB has no usable skip markers.";
         private const string NamedUncertain = "Your own chapter names are kept. ChapterDB was only asked for skip markers, and its match is too uncertain for those.";
-        private static readonly Regex OneMissInLongList = new Regex(@": 1 of this file's ([2-9]\d|\d{3,}) chapters have no counterpart", RegexOptions.CultureInvariant);
         private const string NotIncluded = "'Accepted matches' in the settings does not include it.";
         private const string Restored = "You restored the original chapters. Run 'Clear not-found list' to allow lookups again.";
 
@@ -44,11 +42,11 @@ namespace Emby.Plugin.ChapterDB.Core
 
         /// <summary>
         /// Whether a file with generic names was refused under older rules that current ones may accept: before 0.1.6 chapter
-        /// times were not compared, and before 0.1.7 a single miss in a long list was too much. Worth asking for once more;
-        /// neither reason is given in these cases any longer, so it does not repeat.
+        /// times were not compared, and before 0.1.8 not corrected. Worth asking for once more; neither reason is worded
+        /// like this any longer, so it does not repeat.
         /// </summary>
         public static bool RefusedByOldRules(ItemState i) => i.Result == Results.Unusable && i.Detail != null &&
-            (i.Detail.EndsWith(NotIncluded, StringComparison.Ordinal) || OneMissInLongList.IsMatch(i.Detail));
+            (i.Detail.EndsWith(NotIncluded, StringComparison.Ordinal) || i.Detail.Contains("have no counterpart on ChapterDB within 2 seconds"));
 
         /// <summary>For files with real names: replaces the misleading reason from before 0.1.7, without a lookup.</summary>
         public static void CorrectNamed(ItemState i)
@@ -83,7 +81,7 @@ namespace Emby.Plugin.ChapterDB.Core
         public static string Answer(MatchResponse match, MatchTrust trust, bool accepted, ChapterKind kind, IReadOnlyList<Entry> original, IReadOnlyList<Entry> chapters, int segments, long runtimeTicks)
         {
             var problem = Matching.WhyNoChapters(match, runtimeTicks) ??
-                ChapterRules.WhyNot(kind, original, Matching.Chapters(match, runtimeTicks), trust <= MatchTrust.Confirmed);
+                ChapterRules.WhyNot(kind, original, Matching.Chapters(match, runtimeTicks));
             if (!accepted)
             {
                 if (kind == ChapterKind.Named && trust >= MatchTrust.Possible) return NamedUncertain;
@@ -93,8 +91,10 @@ namespace Emby.Plugin.ChapterDB.Core
                 if (kind == ChapterKind.Named) return text + NotIncluded;
                 if (problem == null)
                 {
-                    return text + "'Accepted matches' does not include it, and this file has " +
-                        (kind == ChapterKind.Generic ? "too few chapters" : "no chapters of its own") + " to confirm it with.";
+                    return text + "'Accepted matches' does not include it, and " +
+                        (kind == ChapterKind.Generic ? "this file has too few chapters to confirm it with."
+                        : kind == ChapterKind.EvenlyCut ? "this file's chapters are evenly spaced, so they cannot confirm it."
+                        : "this file has no chapters of its own to confirm it with.");
                 }
 
                 return text + ("'Accepted matches' does not include it, and including it would not help: " + problem);
@@ -102,16 +102,18 @@ namespace Emby.Plugin.ChapterDB.Core
 
             if (chapters != null)
             {
-                var misses = SameTimes(kind, original, chapters) ? ChapterRules.Misses(original, Matching.Chapters(match, runtimeTicks)) : 0;
-                var kept = misses == 0 ? "" : " One chapter without a counterpart on ChapterDB keeps its name.";
-                if (trust == MatchTrust.Possible && ChapterRules.ProvesSameCut(kind, original, Matching.Chapters(match, runtimeTicks)))
+                if (kind != ChapterKind.Generic)
                 {
-                    return $"Names from ChapterDB were added at the file's own chapter times ({Name(trust)} match, confirmed because {(misses == 0 ? "all" : original.Count - misses + " of")} {original.Count} chapter times line up).{kept}";
+                    return $"{chapters.Count} chapters from ChapterDB are used ({Name(trust)} match)." +
+                        (kind == ChapterKind.EvenlyCut ? " The file's own were evenly spaced placeholders." : "");
                 }
 
-                return SameTimes(kind, original, chapters)
-                    ? $"Names from ChapterDB were added at the file's own chapter times ({Name(trust)} match).{kept}"
-                    : $"{chapters.Count} chapters from ChapterDB are used ({Name(trust)} match).";
+                var fit = Alignment.Find(original, Matching.Chapters(match, runtimeTicks));
+                var why = fit.Correction == null ? "" : ", allowing for " + fit.Correction;
+                var all = $"{(fit.Misses == 0 ? "all" : original.Count - fit.Misses + " of")} {original.Count} chapter times line up{why}";
+                return $"Names from ChapterDB were added at the file's own chapter times ({Name(trust)} match" +
+                    (trust == MatchTrust.Possible && ChapterRules.ProvesSameCut(kind, original, Matching.Chapters(match, runtimeTicks)) ? ", confirmed because " + all : "; " + all) + ")." +
+                    (fit.Misses == 0 ? "" : fit.Misses == 1 ? " The other one keeps its name." : " The others keep their names.");
             }
 
             if (kind != ChapterKind.Named) return problem;
@@ -138,9 +140,6 @@ namespace Emby.Plugin.ChapterDB.Core
             if (parts.Count == 1 && parts[0] == "intro and credits " + NoneUsable) return NoMarkers;
             return parts.Count == 0 ? null : "Skip markers: " + string.Join(", ", parts) + ".";
         }
-
-        private static bool SameTimes(ChapterKind kind, IReadOnlyList<Entry> original, IReadOnlyList<Entry> chapters) =>
-            kind == ChapterKind.Generic && original.Select(e => e.Ticks).SequenceEqual(chapters.Select(e => e.Ticks));
 
         private static string Name(MatchTrust trust)
         {

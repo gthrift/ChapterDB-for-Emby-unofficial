@@ -22,10 +22,13 @@ To try it on one library first, select the others under **Libraries to skip**.
 | The file has | Result |
 |---|---|
 | No chapters, or Emby's generated ones | Filled from ChapterDB |
-| Generic names ("Chapter 1") | Names are added if all times line up within 2 seconds. With 20 or more chapters one may be off; it keeps its name. Otherwise the chapters are replaced only on an exact or confirmed match |
+| Generic names ("Chapter 1") | Names are added at the file's own times, if those line up with ChapterDB's |
+| Generic names, evenly spaced | Treated as placeholders and replaced |
 | Real names | Left alone |
 
 - After chapters are applied, an item is not looked up again for 90 days. If nothing usable is found, it waits 14 days. Both are settings.
+- Times line up when every chapter is within 2 seconds of its own counterpart. With 20 or more chapters, one in ten may be off; those keep their name. A constant shift of up to a minute or PAL speed is corrected for, if there are at least five chapters after the start and all of them then fit within half a second.
+- Chapters count as evenly spaced if there are at least four and all fall on multiples of one interval of a minute or more. Up to half of the marks may be missing.
 - A "possible" match (same title and similar length) is not used by default, with one exception: if the file has generic chapters and they line up with ChapterDB's as described above, the names are added. This needs at least two chapters after the start. It helps with remuxed files, whose fingerprint ChapterDB does not know.
 - Outages and rate limits never count as "not found". When the daily limit is reached, later runs continue.
 - "Found, but not a usable match" means ChapterDB had something, but it was too uncertain, did not line up with the file, or added nothing. The tab says which.
