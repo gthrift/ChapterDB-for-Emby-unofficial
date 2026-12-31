@@ -44,7 +44,10 @@
                         <option value="Confident">Exact, confirmed and high confidence</option>
                         <option value="Possible">Everything, including possible matches</option>
                     </select>
-                    <div class="fieldDescription">Other copies of a title can be cut differently. 'Possible' matches may be out of sync. By default they are only used to name chapters whose times in your file line up with ChapterDB's.</div>
+                    <div class="fieldDescription">How sure ChapterDB must be that its chapters fit your file. Real names are never replaced, whatever you choose.</div>
+                    <div class="fieldDescription"><b>Exact file only:</b> ChapterDB knows this very file by its fingerprint. Safest, but files you have remuxed or converted are rarely found.</div>
+                    <div class="fieldDescription"><b>Exact, confirmed and high confidence</b> (recommended): also other copies that ChapterDB has confirmed as compatible, or that have the same title, length and chapter layout. 'Possible' matches only add names, and only if your file's own chapter times line up.</div>
+                    <div class="fieldDescription"><b>Everything, including possible matches:</b> also copies with just the same title and a similar length. Finds the most, but files without usable chapters of their own are filled unchecked, so chapters can be seconds or minutes off if the movie is cut differently.</div>
                 </div>
                 <div class="toggleContainer">
                     <label><input is="emby-toggle" type="checkbox" name="IncludePending" /><span>Include chapters that are not verified yet</span></label>
