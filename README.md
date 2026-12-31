@@ -26,8 +26,9 @@ To try it on one library first, select the others under **Libraries to skip**.
 | Generic names, evenly spaced | Treated as placeholders and replaced |
 | Real names | Left alone |
 
-- After chapters are applied, an item is not looked up again for 90 days. If nothing usable is found, it waits 14 days. Both are settings.
-- Times line up when every chapter is within 2 seconds of its own counterpart. With 20 or more chapters, one in ten may be off; those keep their name. A constant shift of up to a minute or PAL speed is corrected for, if there are at least five chapters after the start and all of them then fit within half a second.
+- After chapters are applied, an item is not looked up again for 90 days. If nothing usable is found, it waits 60 days. Both are settings.
+- Repeated lookups are spread out: if many items come due together, each day takes only as many as needed to get through all of them once per waiting period (at least 10), oldest first. New and replaced files are looked up at the next run.
+- Times line up when every chapter is within 2 seconds of its own counterpart. With 10 or more chapters, one in ten may be off; those keep their name. A constant shift of up to a minute or PAL speed is corrected for, if there are at least five chapters after the start and all of them then fit within half a second.
 - Chapters count as evenly spaced if there are at least four and all fall on multiples of one interval of a minute or more. Up to half of the marks may be missing.
 - "Possible" matches (same title and similar length) only add names by default, and only if the times line up. See [Accepted matches](#accepted-matches).
 - Outages and rate limits never count as "not found". When the daily limit is reached, later runs continue.

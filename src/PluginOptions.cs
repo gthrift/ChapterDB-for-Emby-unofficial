@@ -28,7 +28,7 @@ namespace Emby.Plugin.ChapterDB
         public bool FetchChapters { get; set; } = true;
         public bool DryRun { get; set; }
         public int AppliedDays { get; set; } = 90;
-        public int NotFoundDays { get; set; } = 14;
+        public int NotFoundDays { get; set; } = 60;
         public MatchLevel MatchLevel { get; set; } = MatchLevel.Confident;
         public bool IncludePending { get; set; } = true;
         public bool UpgradeGenericNames { get; set; } = true;

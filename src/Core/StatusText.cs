@@ -39,12 +39,14 @@ namespace Emby.Plugin.ChapterDB.Core
         }
 
         /// <summary>A date, or a few words when there is none.</summary>
-        public static string Next(ItemState i, bool fetching, string query, int appliedDays, int notFoundDays, DateTime nowUtc, TimeZoneInfo zone)
+        /// <param name="planned">From <see cref="Planner"/>, if the item is waiting.</param>
+        public static string Next(ItemState i, bool fetching, string query, int appliedDays, int notFoundDays, DateTime nowUtc, TimeZoneInfo zone, DateTime? planned = null)
         {
             if (!fetching) return "Turned off";
             if (i.Skipped != null && i.Skipped != Skips.Error) return "Not planned";
             if (i.Result == Results.Restored) return "After clearing the not-found list";
             if (i.NoLookupNeeded) return i.MarkersFromUtc > nowUtc ? Date(i.MarkersFromUtc, zone) : "Not needed";
+            if (planned > nowUtc) return Date(planned, zone);
             if (Cooldown.IsDue(i, query, appliedDays, notFoundDays, nowUtc)) return "Next run";
             return Date(i.CheckedUtc.Value.AddDays(i.Result == Results.Applied ? appliedDays : notFoundDays), zone);
         }

@@ -529,7 +529,10 @@ public class ReasonTests
         Assert.Equal(E(null, Times(20, (7, 20))).Select(e => e.Ticks), one.Select(e => e.Ticks));
         Assert.Equal(("Scene G", "Chapter 8", "Scene I"), (one[6].Name, one[7].Name, one[8].Name));
         Assert.NotNull(Apply("high_confidence", 20, (7, 20)));
-        Assert.Null(Apply("possible", 19, (7, 20)));
+        Assert.NotNull(Apply("possible", 19, (7, 20)));
+        Assert.Null(Apply("possible", 19, (7, 20), (9, 20)));
+        Assert.NotNull(Apply("possible", 10, (7, 20)));
+        Assert.Null(Apply("possible", 9, (7, 20)));
         Assert.NotNull(Apply("possible", 20, (7, 20), (9, 20)));
         Assert.Null(Apply("possible", 20, (7, 20), (9, 20), (11, 20)));
         Assert.NotNull(Apply("possible", 30, (7, 20), (9, 20), (11, 20)));
@@ -587,6 +590,28 @@ public class ReasonTests
         Assert.Null(Apply("possible", db, ChapterKind.Generic, Off(0, 10, 10, 10, 11, 10), out _));
         Assert.Null(Apply("possible", db, ChapterKind.Generic, Off(0, 70, 70, 70, 70, 70), out _));
     }
+
+    [Fact]
+    public void An_uneven_shift_is_measured_over_all_chapters()
+    {
+        double[] rough = { 0, 0.3, -0.3, 0.3, -0.45, 0.3, -0.3, 0.2 }, db = { 0, 100, 250, 430, 700, 1090, 1300, 1555 };
+        // The chapter in the middle is the furthest out.
+        var own = db.Select((t, i) => i == 0 ? 0 : Math.Round(t + 2.4 + rough[i], 3)).ToArray();
+        Assert.NotNull(Apply("possible", db, ChapterKind.Generic, own, out var why));
+        Assert.Contains("allowing for a shift of 2.4 seconds", why);
+        own[2] -= 0.6;
+        Assert.Null(Apply("possible", db, ChapterKind.Generic, own, out _));
+    }
+
+    [Theory]
+    [InlineData("The chapter times do not line up: 1 of this file's 18 chapters are too far from the nearest one on ChapterDB (5.8 minutes).", true)]
+    [InlineData("The chapter times do not line up: 18 of this file's 24 chapters are too far from the nearest one on ChapterDB (2.0 seconds to 2.4 seconds).", true)]
+    [InlineData("ChapterDB's list is for the same cut but marks different scenes: 15 of this file's 16 chapters match it exactly, 1 are nowhere near.", true)]
+    [InlineData("The chapter times do not line up: 31 of this file's 32 chapters are too far from the nearest one on ChapterDB (2.3 seconds to 5.9 minutes).", false)]
+    [InlineData("ChapterDB's list is for the same cut but marks different scenes: 6 of this file's 12 chapters match it exactly, 4 are nowhere near.", false)]
+    [InlineData("The chapter times do not line up: 1 of this file's 9 chapters has no ChapterDB chapter close enough. The nearest is 50.0 seconds away.", false)]
+    public void Refusals_from_0_1_8_are_asked_again_only_where_the_rules_changed(string detail, bool again) =>
+        Assert.Equal(again, Reasons.RefusedByOldRules(new ItemState { Result = Results.Unusable, Detail = detail }));
 
     [Fact]
     public void Another_list_of_scenes_is_left_out()
@@ -656,7 +681,7 @@ public class ReasonTests
         Assert.Contains("out of order", Why(M("exact", "Part", 9, 5), ChapterKind.None, new List<Entry>()));
         Assert.Contains("own chapter names are kept", Why(M("exact", "Part", 0, 300), ChapterKind.Named, E("Mine", 0, 300)));
         Assert.StartsWith("Names from ChapterDB", Why(M("high_confidence", "Part", 0, 300, 700), ChapterKind.Generic, generic));
-        Assert.Contains("(50.0 seconds)", Why(M("exact", "Part", 0, 350, 700), ChapterKind.Generic, generic));
+        Assert.Contains("1 of this file's 3 chapters has no ChapterDB chapter close enough. The nearest is 50.0 seconds away.", Why(M("exact", "Part", 0, 350, 700), ChapterKind.Generic, generic));
     }
 
     [Fact]
@@ -706,5 +731,85 @@ public class ReasonTests
         Assert.Equal("d " + Reasons.NoMarkers, Reasons.For(new ItemState { Result = Results.Unusable, Detail = "d", MarkerNote = Reasons.NoMarkers }, true, false));
         Assert.Equal("d " + held, Reasons.For(new ItemState { Result = Results.NotFound, Detail = "d", Note = held }, true, true));
         Assert.Equal(Reasons.RealNames, Reasons.For(new ItemState { Result = Results.NotFound, Detail = "d", NoLookupNeeded = true }, true, true));
+    }
+}
+
+public class PlannerTests
+{
+    private static readonly DateTime Start = new DateTime(2027, 1, 1, 7, 0, 0, DateTimeKind.Utc);
+    private static readonly PluginOptions Options = new PluginOptions { NotFoundDays = 60, AppliedDays = 90 };
+
+    private static StateFile Library(int count, int daysAgo, string result = Results.NotFound) => new StateFile
+    {
+        Items = Enumerable.Range(0, count).ToDictionary(i => "id" + i, i => new ItemState { Name = "M" + i, Result = result, Detail = "x", CheckedUtc = Start.AddDays(-daysAgo), Query = Options.MatchQuery(), LastSeenUtc = Start })
+    };
+
+    /// <summary>Lookups per day with one run a day.</summary>
+    private static List<int> Simulate(StateFile state, int days) => Enumerable.Range(0, days).Select(d =>
+    {
+        var now = Start.AddDays(d);
+        var plan = Planner.Plan(state, Options, now);
+        var due = plan.Where(p => p.Value <= now).Select(p => p.Key).ToList();
+        foreach (var item in state.Items.Values) item.LastSeenUtc = now;
+        foreach (var item in due) { item.CheckedUtc = now; Planner.Count(state, now); }
+        return due.Count;
+    }).ToList();
+
+    [Fact]
+    public void A_whole_library_that_comes_due_together_is_spread_and_stays_spread()
+    {
+        var state = Library(663, 60);
+        var perDay = Simulate(state, 180);
+        Assert.Equal(12, perDay.Max());
+        Assert.Equal(663, perDay.Take(60).Sum());
+        Assert.InRange(perDay.Skip(60).Take(60).Sum(), 600, 720);
+        Assert.All(state.Items.Values, i => Assert.True(Start.AddDays(180) - i.CheckedUtc < TimeSpan.FromDays(65)));
+    }
+
+    [Fact]
+    public void Small_libraries_wait_no_longer_than_set() => Assert.Equal(10, Simulate(Library(10, 60), 1)[0]);
+
+    [Fact]
+    public void A_second_run_on_the_same_day_only_gets_what_is_left()
+    {
+        var state = Library(25, 60);
+        Assert.Equal(10, Planner.Plan(state, Options, Start).Count(p => p.Value <= Start));
+        for (var i = 0; i < 4; i++) Planner.Count(state, Start);
+        Assert.Equal(6, Planner.Plan(state, Options, Start.AddHours(1)).Count(p => p.Value <= Start.AddHours(1)));
+        Assert.Equal(10, Planner.Plan(state, Options, Start.AddDays(1)).Count(p => p.Value <= Start.AddDays(1)));
+    }
+
+    [Fact]
+    public void Oldest_first()
+    {
+        var state = Library(30, 61);
+        state.Items["id29"].CheckedUtc = Start.AddDays(-80);
+        Assert.True(Planner.Plan(state, Options, Start)[state.Items["id29"]] <= Start);
+    }
+
+    [Fact]
+    public void Only_waiting_items_are_held_back()
+    {
+        var state = Library(50, 60);
+        var free = Enumerable.Range(0, 7).Select(i => state.Items["id" + i]).ToList();
+        free[0].Result = null;
+        free[1].CheckedUtc = null;
+        free[2].Query = "other settings";
+        free[3].Result = Results.Restored;
+        free[4].NoLookupNeeded = true;
+        free[5].Skipped = Skips.NoFile;
+        free[6].LastSeenUtc = Start.AddDays(-5);
+        var plan = Planner.Plan(state, Options, Start);
+        Assert.All(free, i => Assert.False(plan.ContainsKey(i)));
+        Assert.Equal(43, plan.Count);
+        Assert.Empty(Planner.Plan(new StateFile(), Options, Start));
+        Assert.Empty(Planner.Plan(Library(2, 60, null), Options, Start));
+    }
+
+    [Fact]
+    public void The_list_shows_the_planned_day()
+    {
+        var next = ItemList.Rows(Library(25, 60), Options, Start, TimeZoneInfo.Utc).GroupBy(r => r.NextCheck).ToDictionary(g => g.Key, g => g.Count());
+        Assert.Equal(new Dictionary<string, int> { ["Next run"] = 10, ["2027-01-02 00:00"] = 10, ["2027-01-03 00:00"] = 5 }, next);
     }
 }

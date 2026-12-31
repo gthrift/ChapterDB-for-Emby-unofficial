@@ -49,14 +49,16 @@ namespace Emby.Plugin.ChapterDB.Core
         public static List<ItemRow> Rows(StateFile state, PluginOptions options, DateTime nowUtc, TimeZoneInfo zone)
         {
             var query = options.MatchQuery();
+            var plan = Planner.Plan(state, options, nowUtc);
+            DateTime? Planned(ItemState i) => plan.TryGetValue(i, out var date) ? date : (DateTime?)null;
             var rows = Listed(state, options).Select(i => (Item: i, Row: new ItemRow
             {
                 Type = StatusText.Type(i),
                 Title = i.Name ?? "",
                 Status = StatusText.Status(i),
-                Details = Reasons.For(i, options.FetchChapters, Cooldown.IsDue(i, query, options.AppliedDays, options.NotFoundDays, nowUtc)),
+                Details = Reasons.For(i, options.FetchChapters, !(Planned(i) > nowUtc) && Cooldown.IsDue(i, query, options.AppliedDays, options.NotFoundDays, nowUtc)),
                 LastChecked = i.CheckedUtc == null ? "Never" : StatusText.Date(i.CheckedUtc, zone),
-                NextCheck = StatusText.Next(i, options.FetchChapters, query, options.AppliedDays, options.NotFoundDays, nowUtc, zone)
+                NextCheck = StatusText.Next(i, options.FetchChapters, query, options.AppliedDays, options.NotFoundDays, nowUtc, zone, Planned(i))
             })).ToList();
 
             // Several versions of one movie can only be told apart by file name.

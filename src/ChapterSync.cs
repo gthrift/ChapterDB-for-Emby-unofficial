@@ -47,6 +47,8 @@ namespace Emby.Plugin.ChapterDB
             // Contributing to ChapterDB is disabled. Kept for reference; needs their permission first.
             // public bool Sharing;
             public DateTime Now;
+            /// <summary>When waiting items are looked up again.</summary>
+            public Dictionary<ItemState, DateTime> Plan;
             public readonly SortedDictionary<string, int> Counts = new SortedDictionary<string, int>();
             public void Count(string key) => Counts[key] = (Counts.TryGetValue(key, out var n) ? n : 0) + 1;
         }
@@ -89,6 +91,7 @@ namespace Emby.Plugin.ChapterDB
                 // Sharing = options.Contribute && !options.DryRun,
                 Now = DateTime.UtcNow
             };
+            run.Plan = Planner.Plan(run.Store.State, options, run.Now);
             var excluded = options.ExcludedIds();
             var items = Items();
             var lastSave = DateTime.UtcNow;
@@ -222,13 +225,14 @@ namespace Emby.Plugin.ChapterDB
                     run.Count("already fine");
                     state.Note = kind == ChapterKind.Named ? Reasons.RealNames : Reasons.GenericKept;
                 }
-                else if (!(numbered && Reasons.RefusedByOldRules(state)) && !Cooldown.IsDue(state, run.Query, options.AppliedDays, options.NotFoundDays, run.Now))
+                else if (!(numbered && Reasons.RefusedByOldRules(state)) && (!Cooldown.IsDue(state, run.Query, options.AppliedDays, options.NotFoundDays, run.Now) || (state.Result != null && run.Plan.TryGetValue(state, out var planned) && planned > run.Now)))
                 {
                     run.Count("waiting");
                 }
                 else if (run.Lookups)
                 {
                     saved = await LookUpAsync(run, item, id, state, saved ?? new ItemChapters(), all, ordinary, managed, kind, ct).ConfigureAwait(false);
+                    if (state.CheckedUtc == run.Now && run.Plan.ContainsKey(state)) Planner.Count(run.Store.State, run.Now);
                 }
                 else if (run.Stopped != null)
                 {

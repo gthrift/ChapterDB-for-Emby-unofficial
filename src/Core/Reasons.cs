@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Emby.Plugin.ChapterDB.Api;
 
 namespace Emby.Plugin.ChapterDB.Core
@@ -15,6 +16,9 @@ namespace Emby.Plugin.ChapterDB.Core
         public const string Conflict = "ChapterDB says the IDs of this item belong to different titles. Check them in Emby with Identify or Edit metadata.";
         public const string NoMarkers = "ChapterDB has no usable skip markers.";
         private const string NamedUncertain = "Your own chapter names are kept. ChapterDB was only asked for skip markers, and its match is too uncertain for those.";
+        private static readonly Regex TooStrict = new Regex(
+            @": 1 of this file's \d+ chapters are too far|too far from the nearest one on ChapterDB \([\d.]+ seconds( to [\d.]+ seconds)?\)|, 1 are nowhere near",
+            RegexOptions.CultureInvariant);
         private const string NotIncluded = "'Accepted matches' in the settings does not include it.";
         private const string Restored = "You restored the original chapters. Run 'Clear not-found list' to allow lookups again.";
 
@@ -42,11 +46,11 @@ namespace Emby.Plugin.ChapterDB.Core
 
         /// <summary>
         /// Whether a file with generic names was refused under older rules that current ones may accept: before 0.1.6 chapter
-        /// times were not compared, and before 0.1.8 not corrected. Worth asking for once more; neither reason is worded
-        /// like this any longer, so it does not repeat.
+        /// times were not compared, before 0.1.8 not corrected, and 0.1.8 was too strict about single misses and uneven shifts.
+        /// Worth asking for once more; none of these reasons is worded like this any longer, so it does not repeat.
         /// </summary>
         public static bool RefusedByOldRules(ItemState i) => i.Result == Results.Unusable && i.Detail != null &&
-            (i.Detail.EndsWith(NotIncluded, StringComparison.Ordinal) || i.Detail.Contains("have no counterpart on ChapterDB within 2 seconds"));
+            (i.Detail.EndsWith(NotIncluded, StringComparison.Ordinal) || i.Detail.Contains("have no counterpart on ChapterDB within 2 seconds") || TooStrict.IsMatch(i.Detail));
 
         /// <summary>For files with real names: replaces the misleading reason from before 0.1.7, without a lookup.</summary>
         public static void CorrectNamed(ItemState i)

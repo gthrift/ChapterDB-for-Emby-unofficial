@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <AssemblyName>Emby.Plugin.ChapterDB</AssemblyName>
     <RootNamespace>Emby.Plugin.ChapterDB</RootNamespace>
-    <Version>0.1.8.0</Version>
+    <Version>1.0.0.0</Version>
     <Product>ChapterDB for Emby (unofficial)</Product>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <LangVersion>10.0</LangVersion>

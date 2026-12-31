@@ -28,9 +28,8 @@ namespace Emby.Plugin.ChapterDB.Core
         public static Alignment Find(IReadOnlyList<Entry> own, IReadOnlyList<Entry> fromDb)
         {
             var direct = Pair(own, fromDb.Select(e => (double)e.Ticks).ToList(), Tolerance);
-            // In a long list a few chapters without a counterpart do not cast doubt on the others.
-            var allowed = own.Count >= 20 ? own.Count / 10 : 0;
-            if (direct.Count(p => p < 0) <= allowed) return new Alignment { Pairs = direct };
+            // With enough others that fit, one chapter in ten without a counterpart casts no doubt on them.
+            if (direct.Count(p => p < 0) <= own.Count / 10) return new Alignment { Pairs = direct };
 
             var later = own.Where(e => e.Ticks > Tolerance).ToList();
             if (later.Count < CorrectedMinimum) return null;
@@ -44,9 +43,12 @@ namespace Emby.Plugin.ChapterDB.Core
             {
                 // The start stays at the start, whatever comes before the movie.
                 List<double> Times(double shift) => fromDb.Select(e => e.Ticks <= Tolerance ? e.Ticks : e.Ticks * speed + shift).ToList();
-                var pairs = Pair(own, Times(candidate), CorrectedTolerance);
+                // One chapter alone gives a rough shift; the average of all is what they are held to.
+                var rough = Pair(own, Times(candidate), 2 * CorrectedTolerance);
+                if (rough.Contains(-1)) continue;
+                var average = own.Select((e, i) => (e, Db: fromDb[rough[i]])).Where(p => p.e.Ticks > Tolerance && p.Db.Ticks > Tolerance).Select(p => p.e.Ticks - p.Db.Ticks * speed).DefaultIfEmpty(candidate).Average();
+                var pairs = Pair(own, Times(average), CorrectedTolerance);
                 if (pairs.Contains(-1)) continue;
-                var average = own.Select((e, i) => (e, Db: fromDb[pairs[i]])).Where(p => p.e.Ticks > Tolerance && p.Db.Ticks > Tolerance).Select(p => p.e.Ticks - p.Db.Ticks * speed).DefaultIfEmpty(candidate).Average();
                 return new Alignment { Pairs = pairs, Correction = Describe(speed, average) };
             }
 
@@ -69,13 +71,13 @@ namespace Emby.Plugin.ChapterDB.Core
             if (far.Count == 0) return "The chapter times do not line up: some of this file's chapters share one counterpart on ChapterDB.";
 
             var exact = own.Where((e, i) => e.Ticks > Tolerance && nearest[i] <= TimeSpan.FromSeconds(0.1).Ticks).Count();
-            if (exact >= 4)
+            if (exact >= 4 && far.Count * 5 >= own.Count)
             {
                 return $"ChapterDB's list is for the same cut but marks different scenes: {exact + 1} of this file's {own.Count} chapters match it exactly, {far.Count} are nowhere near.";
             }
 
             var range = far.Count == 1 || Length(far[0]) == Length(far[far.Count - 1]) ? Length(far[0]) : Length(far[0]) + " to " + Length(far[far.Count - 1]);
-            return $"The chapter times do not line up: {far.Count} of this file's {own.Count} chapters are too far from the nearest one on ChapterDB ({range}).";
+            return $"The chapter times do not line up: {far.Count} of this file's {own.Count} chapters {(far.Count == 1 ? "has" : "have")} no ChapterDB chapter close enough. The nearest is {range} away.";
         }
 
         private static string Length(long ticks)
