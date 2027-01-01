@@ -71,9 +71,10 @@ namespace Emby.Plugin.ChapterDB.Core
         public int Version { get; set; } = 1;
         public DateTime? LastRunUtc { get; set; }
         public string LastRunSummary { get; set; }
-        /// <summary>The last day with repeated lookups, and how many there were. See <see cref="Planner"/>.</summary>
+        /// <summary>The last day with repeated lookups, and how many there were: of items ChapterDB had chapters for, and of others. See <see cref="Planner"/>.</summary>
         public DateTime? RepeatDay { get; set; }
         public int Repeats { get; set; }
+        public int FreeRepeats { get; set; }
         public Dictionary<string, ItemState> Items { get; set; } = new Dictionary<string, ItemState>();
     }
 

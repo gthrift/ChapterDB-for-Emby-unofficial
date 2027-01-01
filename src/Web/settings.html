@@ -24,17 +24,17 @@
                 </div>
                 <div class="toggleContainer">
                     <label><input is="emby-toggle" type="checkbox" name="DryRun" /><span>Dry run</span></label>
-                    <div class="fieldDescription toggleFieldDescription">Looks chapters up and writes what would change to the server log, without changing anything. Lookups still count towards your daily limit.</div>
+                    <div class="fieldDescription toggleFieldDescription">Looks chapters up and writes what would change to the server log, without changing anything. Lookups still use your API units.</div>
                 </div>
 
                 <h3>Waiting periods</h3>
                 <div class="inputContainer">
-                    <input is="emby-input" type="number" name="AppliedDays" label="Days to wait after chapters were applied" min="1" max="3650" step="1" required="required" />
-                    <div class="fieldDescription">An item with chapters from ChapterDB is not looked up again until this many days have passed.</div>
+                    <input is="emby-input" type="number" name="AppliedDays" label="Days to wait when ChapterDB had chapters" min="1" max="3650" step="1" required="required" />
+                    <div class="fieldDescription">An item is not looked up again until this many days have passed, whether its chapters were applied or could not be used. Each of these lookups uses an API unit, so if many come due together, they are spread over several days.</div>
                 </div>
                 <div class="inputContainer">
                     <input is="emby-input" type="number" name="NotFoundDays" label="Days to wait when nothing was found" min="1" max="3650" step="1" required="required" />
-                    <div class="fieldDescription">An item ChapterDB has no usable chapters for is not looked up again until this many days have passed. Replacing the file or changing the match settings triggers a new lookup. If many items come due together, they are spread over several days to save your allowance.</div>
+                    <div class="fieldDescription">An item ChapterDB does not know is not looked up again until this many days have passed. These lookups are free, up to 2,000 a day. Replacing a file or changing the match settings triggers a new lookup in either case.</div>
                 </div>
 
                 <h3>Matching</h3>

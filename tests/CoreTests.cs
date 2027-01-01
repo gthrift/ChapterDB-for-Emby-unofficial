@@ -737,9 +737,9 @@ public class ReasonTests
 public class PlannerTests
 {
     private static readonly DateTime Start = new DateTime(2027, 1, 1, 7, 0, 0, DateTimeKind.Utc);
-    private static readonly PluginOptions Options = new PluginOptions { NotFoundDays = 60, AppliedDays = 90 };
+    private static readonly PluginOptions Options = new PluginOptions { NotFoundDays = 14, AppliedDays = 60 };
 
-    private static StateFile Library(int count, int daysAgo, string result = Results.NotFound) => new StateFile
+    private static StateFile Library(int count, int daysAgo, string result = Results.Unusable) => new StateFile
     {
         Items = Enumerable.Range(0, count).ToDictionary(i => "id" + i, i => new ItemState { Name = "M" + i, Result = result, Detail = "x", CheckedUtc = Start.AddDays(-daysAgo), Query = Options.MatchQuery(), LastSeenUtc = Start })
     };
@@ -751,7 +751,7 @@ public class PlannerTests
         var plan = Planner.Plan(state, Options, now);
         var due = plan.Where(p => p.Value <= now).Select(p => p.Key).ToList();
         foreach (var item in state.Items.Values) item.LastSeenUtc = now;
-        foreach (var item in due) { item.CheckedUtc = now; Planner.Count(state, now); }
+        foreach (var item in due) { item.CheckedUtc = now; Planner.Count(state, Cooldown.Answered(item.Result), now); }
         return due.Count;
     }).ToList();
 
@@ -774,10 +774,28 @@ public class PlannerTests
     {
         var state = Library(25, 60);
         Assert.Equal(10, Planner.Plan(state, Options, Start).Count(p => p.Value <= Start));
-        for (var i = 0; i < 4; i++) Planner.Count(state, Start);
+        for (var i = 0; i < 4; i++) Planner.Count(state, true, Start);
         Assert.Equal(6, Planner.Plan(state, Options, Start.AddHours(1)).Count(p => p.Value <= Start.AddHours(1)));
         Assert.Equal(10, Planner.Plan(state, Options, Start.AddDays(1)).Count(p => p.Value <= Start.AddDays(1)));
     }
+
+    [Fact]
+    public void Free_lookups_are_only_held_back_near_the_daily_limit()
+    {
+        Assert.Equal(700, Simulate(Library(700, 14, Results.NotFound), 1)[0]);
+        Assert.Equal(new[] { 1500, 1500, 200, 0 }, Simulate(Library(3200, 14, Results.NotFound), 4));
+        var state = Library(20, 90);
+        foreach (var i in state.Items.Values.Take(8)) i.Result = Results.NotFound;
+        Assert.Equal(18, Simulate(state, 1)[0]);
+        Assert.Equal((10, 8), (state.Repeats, state.FreeRepeats));
+    }
+
+    [Theory]
+    [InlineData(Results.Applied, 90)]
+    [InlineData(Results.Unusable, 90)]
+    [InlineData(Results.NotFound, 14)]
+    [InlineData(Results.Conflict, 14)]
+    public void Only_lookups_that_use_units_wait_longer(string result, int days) => Assert.Equal(days, Cooldown.Days(result, 90, 14));
 
     [Fact]
     public void Oldest_first()

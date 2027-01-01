@@ -231,8 +231,9 @@ namespace Emby.Plugin.ChapterDB
                 }
                 else if (run.Lookups)
                 {
+                    var answered = Cooldown.Answered(state.Result);
                     saved = await LookUpAsync(run, item, id, state, saved ?? new ItemChapters(), all, ordinary, managed, kind, ct).ConfigureAwait(false);
-                    if (state.CheckedUtc == run.Now && run.Plan.ContainsKey(state)) Planner.Count(run.Store.State, run.Now);
+                    if (state.CheckedUtc == run.Now && run.Plan.ContainsKey(state)) Planner.Count(run.Store.State, answered, run.Now);
                 }
                 else if (run.Stopped != null)
                 {

@@ -11,8 +11,10 @@ namespace Emby.Plugin.ChapterDB.Core
     /// </summary>
     public static class Planner
     {
-        /// <summary>Small libraries need no spreading.</summary>
+        /// <summary>Lookups that use units. Small libraries need no spreading.</summary>
         private const int MinPerDay = 10;
+        /// <summary>Finding nothing is free 2,000 times a day. Some are left for new files.</summary>
+        private const int MinFreePerDay = 1500;
         private const int Forever = 100000;
 
         /// <returns>When each waiting item is looked up again. Items that are not waiting are left out.</returns>
@@ -26,16 +28,21 @@ namespace Emby.Plugin.ChapterDB.Core
             var lastSeen = state.Items.Values.Max(i => i.LastSeenUtc);
             var waiting = state.Items.Values
                 .Where(i => i.Skipped == null && !i.NoLookupNeeded && lastSeen - i.LastSeenUtc <= TimeSpan.FromDays(2) && !Cooldown.IsDue(i, query, Forever, Forever, nowUtc) && i.Result != Results.Restored)
-                .Select(i => (Item: i, Days: i.Result == Results.Applied ? options.AppliedDays : options.NotFoundDays))
-                .Select(w => (w.Item, w.Days, Due: w.Item.CheckedUtc.Value.AddDays(w.Days)))
-                .OrderBy(w => w.Due)
-                .ToList();
+                .ToLookup(i => Cooldown.Answered(i.Result));
+            var today = state.RepeatDay == nowUtc.Date;
+            Spread(plan, waiting[true], options.AppliedDays, MinPerDay, today ? state.Repeats : 0, nowUtc);
+            Spread(plan, waiting[false], options.NotFoundDays, MinFreePerDay, today ? state.FreeRepeats : 0, nowUtc);
+            return plan;
+        }
 
+        private static void Spread(Dictionary<ItemState, DateTime> plan, IEnumerable<ItemState> items, int days, int minPerDay, int usedToday, DateTime nowUtc)
+        {
+            var waiting = items.Select(i => (Item: i, Due: i.CheckedUtc.Value.AddDays(days))).OrderBy(w => w.Due).ToList();
             // Enough to get through all of them once per waiting period.
-            var perDay = Math.Max(MinPerDay, (int)Math.Ceiling(waiting.Sum(w => 1.0 / w.Days)));
+            var perDay = Math.Max(minPerDay, (int)Math.Ceiling((double)waiting.Count / days));
             var day = nowUtc.Date;
-            var room = perDay - (state.RepeatDay == day ? state.Repeats : 0);
-            foreach (var (item, _, due) in waiting)
+            var room = perDay - usedToday;
+            foreach (var (item, due) in waiting)
             {
                 if (due.Date > day)
                 {
@@ -52,16 +59,16 @@ namespace Emby.Plugin.ChapterDB.Core
                 plan[item] = due > day ? due : day;
                 room--;
             }
-
-            return plan;
         }
 
         /// <summary>Counts a repeated lookup towards its day.</summary>
-        public static void Count(StateFile state, DateTime nowUtc)
+        /// <param name="answered">Whether ChapterDB had chapters the time before, which decided its place in the plan.</param>
+        public static void Count(StateFile state, bool answered, DateTime nowUtc)
         {
-            if (state.RepeatDay != nowUtc.Date) state.Repeats = 0;
+            if (state.RepeatDay != nowUtc.Date) state.Repeats = state.FreeRepeats = 0;
             state.RepeatDay = nowUtc.Date;
-            state.Repeats++;
+            if (answered) state.Repeats++;
+            else state.FreeRepeats++;
         }
     }
 }

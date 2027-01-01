@@ -48,7 +48,7 @@ namespace Emby.Plugin.ChapterDB.Core
             if (i.NoLookupNeeded) return i.MarkersFromUtc > nowUtc ? Date(i.MarkersFromUtc, zone) : "Not needed";
             if (planned > nowUtc) return Date(planned, zone);
             if (Cooldown.IsDue(i, query, appliedDays, notFoundDays, nowUtc)) return "Next run";
-            return Date(i.CheckedUtc.Value.AddDays(i.Result == Results.Applied ? appliedDays : notFoundDays), zone);
+            return Date(i.CheckedUtc.Value.AddDays(Cooldown.Days(i.Result, appliedDays, notFoundDays)), zone);
         }
 
         /// <summary>Year first, so sorting the column as text sorts by time.</summary>
